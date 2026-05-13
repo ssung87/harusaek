@@ -12,7 +12,20 @@
           "package_name": "com.harusaek.harusaek"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "868952896956-7ldq1lloovrpvkhgsb0jp8nov9iu8tlt.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.harusaek.harusaek",
+            "certificate_hash": "9d71f66f7da87b60512f9b80d014d7dc88f38385"
+          }
+        },
+        {
+          "client_id": "868952896956-ungmteqaa31arcr1bm57kmc7e3hjam26.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAa4Ak0l3y42YGRy2Y1gWowzV9WiZsnlmI"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "868952896956-ungmteqaa31arcr1bm57kmc7e3hjam26.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

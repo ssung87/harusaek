@@ -6,10 +6,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'auth_repository.dart';
 import 'user_repository.dart';
 
-// TODO: Firebase Console → Authentication → Google 활성화 후 발급되는
-// "웹 클라이언트 ID"를 여기에 채울 것.
-// 예: '868952896956-xxxxxxxxxxxxxxxx.apps.googleusercontent.com'
-const String googleServerClientId = '';
+const String googleServerClientId =
+    '868952896956-ungmteqaa31arcr1bm57kmc7e3hjam26.apps.googleusercontent.com';
 
 bool _googleSignInInitialized = false;
 
@@ -17,10 +15,7 @@ final googleSignInProvider = Provider<GoogleSignIn>((ref) {
   final instance = GoogleSignIn.instance;
   if (!_googleSignInInitialized) {
     _googleSignInInitialized = true;
-    instance.initialize(
-      serverClientId:
-          googleServerClientId.isEmpty ? null : googleServerClientId,
-    );
+    instance.initialize(serverClientId: googleServerClientId);
   }
   return instance;
 });
