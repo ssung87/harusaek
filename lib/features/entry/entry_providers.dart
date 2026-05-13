@@ -26,3 +26,10 @@ final userDocProvider = StreamProvider.autoDispose<UserDoc?>((ref) {
   if (user == null) return Stream.value(null);
   return ref.watch(userRepositoryProvider).watchUserDoc(user.uid);
 });
+
+final yearEntriesProvider =
+    StreamProvider.autoDispose.family<Map<String, Entry>, int>((ref, year) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value(const {});
+  return ref.watch(entryRepositoryProvider).watchYearEntries(user.uid, year);
+});

@@ -24,4 +24,21 @@ class EntryRepository {
           SetOptions(merge: true),
         );
   }
+
+  /// 연도 전체 entry stream. key = "YYYY-MM-DD".
+  Stream<Map<String, Entry>> watchYearEntries(String uid, int year) {
+    final start = '$year-01-01';
+    final end = '$year-12-31';
+    return _entries(uid)
+        .where(FieldPath.documentId, isGreaterThanOrEqualTo: start)
+        .where(FieldPath.documentId, isLessThanOrEqualTo: end)
+        .snapshots()
+        .map((snap) {
+      final result = <String, Entry>{};
+      for (final doc in snap.docs) {
+        result[doc.id] = Entry.fromFirestore(doc);
+      }
+      return result;
+    });
+  }
 }
