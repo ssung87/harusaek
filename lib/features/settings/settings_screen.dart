@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/harusaek_date.dart';
 import '../auth/auth_providers.dart';
+import '../debug/sample_data_seeder.dart';
 import '../entry/entry_providers.dart';
 import '../notifications/notification_preferences.dart';
 import '../notifications/notification_providers.dart';
@@ -86,6 +88,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     });
   }
 
+  Future<void> _runSeed(bool clear) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(
+      content: Text(clear ? '샘플 데이터 삭제 중...' : '샘플 데이터 생성 중...'),
+    ));
+
+    try {
+      if (clear) {
+        await clearSampleData(
+          uid: user.uid,
+          firestore: ref.read(firestoreProvider),
+        );
+      } else {
+        await seedSampleData(
+          uid: user.uid,
+          entryRepo: ref.read(entryRepositoryProvider),
+          firestore: ref.read(firestoreProvider),
+        );
+      }
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(
+        content: Text(clear ? '샘플 데이터 삭제됨' : '샘플 데이터 30일치 생성됨'),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(content: Text('오류: $e')));
+    }
+  }
+
   Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -140,6 +176,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const Divider(),
           const _SectionHeader('계정'),
           const _AccountTiles(),
+          if (kDebugMode) ...[
+            const Divider(),
+            const _SectionHeader('개발 도구 (디버그 빌드 전용)'),
+            ListTile(
+              leading: const Icon(Icons.science_outlined),
+              title: const Text('샘플 데이터 30일 생성'),
+              subtitle: const Text('스크린샷용. 8일 연속 streak + 다양한 색.'),
+              onTap: () => _runSeed(false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_sweep_outlined),
+              title: const Text('샘플 데이터 삭제'),
+              onTap: () => _runSeed(true),
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
