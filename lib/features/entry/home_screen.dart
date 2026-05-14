@@ -1,19 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/mood_colors.dart';
 import '../../core/utils/harusaek_date.dart';
 import '../auth/auth_providers.dart';
+import '../notifications/notification_providers.dart';
 import 'entry_model.dart';
 import 'entry_providers.dart';
 
-class HomeScreen extends ConsumerWidget {
+const _notificationsAskedKey = 'notifications_asked';
+
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskForNotifications());
+  }
+
+  Future<void> _maybeAskForNotifications() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_notificationsAskedKey) == true) return;
+    final service = ref.read(notificationServiceProvider);
+    final granted = await service.requestPermission();
+    if (granted) {
+      await service.scheduleDailyReminder();
+    }
+    await prefs.setBool(_notificationsAskedKey, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final today = HarusaekDate.today();
     final dateId = HarusaekDate.formatId(today);
     final entryAsync = ref.watch(entryByDateProvider(dateId));
