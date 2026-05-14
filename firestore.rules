@@ -1,0 +1,40 @@
+rules_version = '2';
+
+// 보안 모델:
+// - 모든 데이터는 users/{uid} 아래에 격리.
+// - 본인(auth.uid == uid) 외에는 read/write 금지.
+// - entries/{date}: 문서 ID 포맷, mood 화이트리스트, text 크기, 필드 화이트리스트 검증.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isValidDate(d) {
+      return d.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isValidEntry(data) {
+      return data.keys().hasOnly(['text', 'mood', 'photoUrl', 'createdAt'])
+          && data.keys().hasAll(['text', 'mood', 'createdAt'])
+          && data.text is string && data.text.size() <= 5000
+          && data.mood is string
+          && data.mood in ['red', 'orange', 'yellow', 'green', 'blue', 'none']
+          && (!('photoUrl' in data) || data.photoUrl is string)
+          && data.createdAt is timestamp;
+    }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      match /entries/{date} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && isValidDate(date)
+                              && isValidEntry(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+    }
+  }
+}
