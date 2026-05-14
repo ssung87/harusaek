@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/utils/harusaek_date.dart';
 import '../auth/auth_providers.dart';
 import '../auth/user_repository.dart';
 import 'entry_model.dart';
@@ -10,14 +9,10 @@ final entryRepositoryProvider = Provider<EntryRepository>((ref) {
   return EntryRepository(firestore: ref.watch(firestoreProvider));
 });
 
-final todayDateIdProvider = Provider<String>((ref) {
-  return HarusaekDate.formatId(HarusaekDate.today());
-});
-
-final todayEntryProvider = StreamProvider.autoDispose<Entry?>((ref) {
+final entryByDateProvider =
+    StreamProvider.autoDispose.family<Entry?, String>((ref, date) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value(null);
-  final date = ref.watch(todayDateIdProvider);
   return ref.watch(entryRepositoryProvider).watchEntry(user.uid, date);
 });
 

@@ -58,7 +58,11 @@ class _HeatmapScreenState extends ConsumerState<HeatmapScreen> {
   }
 }
 
-class _Heatmap extends StatelessWidget {
+const double _cellSize = 22;
+const double _cellGap = 3;
+const double _columnWidth = _cellSize + _cellGap;
+
+class _Heatmap extends StatefulWidget {
   const _Heatmap({
     required this.year,
     required this.today,
@@ -70,8 +74,51 @@ class _Heatmap extends StatelessWidget {
   final Map<String, Entry> entries;
 
   @override
+  State<_Heatmap> createState() => _HeatmapState();
+}
+
+class _HeatmapState extends State<_Heatmap> {
+  final _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToToday());
+  }
+
+  @override
+  void didUpdateWidget(covariant _Heatmap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.year != widget.year) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToToday());
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToToday() {
+    if (!_scrollController.hasClients) return;
+    if (widget.year != widget.today.year) {
+      _scrollController.jumpTo(0);
+      return;
+    }
+    final firstDay = DateTime(widget.year, 1, 1);
+    final daysFromJan1 = widget.today.difference(firstDay).inDays;
+    final firstDayRow = firstDay.weekday % 7;
+    final columnIndex = (daysFromJan1 + firstDayRow) ~/ 7;
+    final viewport = _scrollController.position.viewportDimension;
+    final target = columnIndex * _columnWidth - viewport / 2 + _cellSize / 2;
+    final clamped = target.clamp(0.0, _scrollController.position.maxScrollExtent);
+    _scrollController.jumpTo(clamped);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final grid = buildYearGrid(year);
+    final grid = buildYearGrid(widget.year);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -79,13 +126,18 @@ class _Heatmap extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SingleChildScrollView(
+            controller: _scrollController,
             scrollDirection: Axis.horizontal,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _MonthLabels(grid: grid),
                 const SizedBox(height: AppSpacing.xs),
-                _Grid(grid: grid, today: today, entries: entries),
+                _Grid(
+                  grid: grid,
+                  today: widget.today,
+                  entries: widget.entries,
+                ),
               ],
             ),
           ),
@@ -96,10 +148,6 @@ class _Heatmap extends StatelessWidget {
     );
   }
 }
-
-const double _cellSize = 14;
-const double _cellGap = 2;
-const double _columnWidth = _cellSize + _cellGap;
 
 class _Grid extends StatelessWidget {
   const _Grid({
@@ -201,25 +249,63 @@ class _Cell extends StatelessWidget {
   }
 
   void _showDetail(BuildContext context, DateTime date, Entry? entry) {
+    final brightness = Theme.of(context).brightness;
     showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              HarusaekDate.formatKorean(date),
-              style: Theme.of(ctx).textTheme.titleMedium,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.of(ctx).size.height * 0.5,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.sm,
+              AppSpacing.xl,
+              AppSpacing.xl,
             ),
-            const SizedBox(height: AppSpacing.md),
-            if (entry == null)
-              const Text('기록 없음')
-            else
-              Text(entry.text, style: const TextStyle(fontSize: 16)),
-            const SizedBox(height: AppSpacing.lg),
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (entry != null) ...[
+                      Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: MoodColors.of(entry.mood, brightness),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    Text(
+                      HarusaekDate.formatKorean(date),
+                      style: Theme.of(ctx).textTheme.titleLarge,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: entry == null
+                        ? Text(
+                            '기록 없음',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                            ),
+                          )
+                        : Text(
+                            entry.text,
+                            style: const TextStyle(fontSize: 18, height: 1.6),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

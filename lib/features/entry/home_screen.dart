@@ -14,9 +14,10 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final entryAsync = ref.watch(todayEntryProvider);
-    final userDoc = ref.watch(userDocProvider).value;
     final today = HarusaekDate.today();
+    final dateId = HarusaekDate.formatId(today);
+    final entryAsync = ref.watch(entryByDateProvider(dateId));
+    final userDoc = ref.watch(userDocProvider).value;
 
     return Scaffold(
       appBar: AppBar(
@@ -47,7 +48,7 @@ class HomeScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('오류: $e')),
         data: (entry) => entry == null
-            ? _EntryEditor(date: HarusaekDate.formatId(today))
+            ? _EntryEditor(date: dateId)
             : _EntryDisplay(entry: entry),
       ),
     );
