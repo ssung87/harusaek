@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/auth_providers.dart';
 import '../../features/auth/login_screen.dart';
+import '../../features/auth/onboarding_providers.dart';
 import '../../features/auth/onboarding_screen.dart';
 import '../../features/auth/splash_screen.dart';
 import '../../features/entry/home_screen.dart';
@@ -17,14 +18,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: _AuthChangeNotifier(ref),
     redirect: (context, state) {
       final auth = ref.read(authStateProvider);
+      final onboardingDone = ref.read(onboardingDoneProvider);
       final loggingIn = state.matchedLocation == '/login';
       final onSplash = state.matchedLocation == '/';
+      final onOnboarding = state.matchedLocation == '/onboarding';
 
       return auth.when(
         data: (user) {
-          if (user == null) return loggingIn ? null : '/login';
-          if (loggingIn || onSplash) return '/home';
-          return null;
+          if (user != null) {
+            if (loggingIn || onSplash || onOnboarding) return '/home';
+            return null;
+          }
+          if (!onboardingDone) {
+            return onOnboarding ? null : '/onboarding';
+          }
+          return loggingIn ? null : '/login';
         },
         loading: () => onSplash ? null : '/',
         error: (_, _) => '/login',

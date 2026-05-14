@@ -37,6 +37,15 @@ class NotificationService {
     return granted ?? false;
   }
 
+  /// 현재 OS 레벨에서 알림이 허용돼 있는지.
+  Future<bool> areNotificationsEnabled() async {
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return false;
+    return await android.areNotificationsEnabled() ?? false;
+  }
+
   /// 매일 21:00에 알림. 이미 같은 ID가 스케줄돼 있으면 덮어씀.
   Future<void> scheduleDailyReminder({
     int hour = _defaultHour,

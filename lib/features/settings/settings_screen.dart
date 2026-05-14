@@ -1,13 +1,245 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class SettingsScreen extends StatelessWidget {
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/harusaek_date.dart';
+import '../auth/auth_providers.dart';
+import '../entry/entry_providers.dart';
+import '../notifications/notification_preferences.dart';
+import '../notifications/notification_providers.dart';
+
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _loading = true;
+  bool _enabled = false;
+  int _hour = NotificationPreferences.defaultHour;
+  int _minute = NotificationPreferences.defaultMinute;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrefs();
+  }
+
+  Future<void> _loadPrefs() async {
+    final enabled = await NotificationPreferences.isEnabled();
+    final hour = await NotificationPreferences.getHour();
+    final minute = await NotificationPreferences.getMinute();
+    if (!mounted) return;
+    setState(() {
+      _enabled = enabled;
+      _hour = hour;
+      _minute = minute;
+      _loading = false;
+    });
+  }
+
+  Future<void> _toggleEnabled(bool value) async {
+    final service = ref.read(notificationServiceProvider);
+    if (value) {
+      final osEnabled = await service.areNotificationsEnabled();
+      if (!osEnabled) {
+        final granted = await service.requestPermission();
+        if (!granted) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('시스템 설정에서 알림 권한을 허용해주세요')),
+          );
+          return;
+        }
+      }
+      await service.scheduleDailyReminder(hour: _hour, minute: _minute);
+    } else {
+      await service.cancelDailyReminder();
+    }
+    await NotificationPreferences.setEnabled(value);
+    if (!mounted) return;
+    setState(() => _enabled = value);
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _hour, minute: _minute),
+    );
+    if (picked == null || !mounted) return;
+    await NotificationPreferences.setTime(
+      hour: picked.hour,
+      minute: picked.minute,
+    );
+    if (_enabled) {
+      await ref.read(notificationServiceProvider).scheduleDailyReminder(
+            hour: picked.hour,
+            minute: picked.minute,
+          );
+    }
+    if (!mounted) return;
+    setState(() {
+      _hour = picked.hour;
+      _minute = picked.minute;
+    });
+  }
+
+  Future<void> _confirmLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('로그아웃'),
+        content: const Text('로그아웃 하시겠어요?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('로그아웃'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(authRepositoryProvider).signOut();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('설정')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('설정')),
-      body: const Center(child: Text('설정')),
+      body: ListView(
+        children: [
+          const _SectionHeader('알림'),
+          SwitchListTile(
+            title: const Text('매일 알림'),
+            value: _enabled,
+            onChanged: _toggleEnabled,
+          ),
+          ListTile(
+            title: const Text('알림 시간'),
+            trailing: Text(_formatTime(_hour, _minute)),
+            enabled: _enabled,
+            onTap: _enabled ? _pickTime : null,
+          ),
+          const Divider(),
+          const _SectionHeader('스트릭'),
+          const _GraceTile(),
+          const Divider(),
+          const _SectionHeader('계정'),
+          const _AccountTiles(),
+          const SizedBox(height: AppSpacing.lg),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: OutlinedButton(
+              onPressed: _confirmLogout,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              child: const Text('로그아웃'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatTime(int hour, int minute) {
+  final h = hour.toString().padLeft(2, '0');
+  final m = minute.toString().padLeft(2, '0');
+  return '$h:$m';
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.sm,
+      ),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.bold,
+            ),
+      ),
+    );
+  }
+}
+
+class _GraceTile extends ConsumerWidget {
+  const _GraceTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userDoc = ref.watch(userDocProvider).value;
+    final today = HarusaekDate.today();
+    final todayMonth =
+        '${today.year}-${today.month.toString().padLeft(2, '0')}';
+    final graceUsedAt = userDoc?.graceUsedAt;
+    final usedThisMonth =
+        graceUsedAt != null && graceUsedAt.startsWith(todayMonth);
+
+    final subtitle = usedThisMonth
+        ? '사용함 (${HarusaekDate.formatKorean(HarusaekDate.parseId(graceUsedAt))})'
+        : '사용 가능 (월 1회)';
+
+    return ListTile(
+      title: const Text('이번 달 유예권'),
+      subtitle: Text(subtitle),
+      leading: Icon(
+        usedThisMonth ? Icons.bookmark : Icons.bookmark_border,
+      ),
+    );
+  }
+}
+
+class _AccountTiles extends ConsumerWidget {
+  const _AccountTiles();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authStateProvider).value;
+    final email = user?.email ?? '-';
+    final created = user?.metadata.creationTime;
+    final createdText =
+        created == null ? '-' : HarusaekDate.formatKorean(created);
+
+    return Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.email_outlined),
+          title: const Text('이메일'),
+          subtitle: Text(email),
+        ),
+        ListTile(
+          leading: const Icon(Icons.cake_outlined),
+          title: const Text('가입일'),
+          subtitle: Text(createdText),
+        ),
+      ],
     );
   }
 }

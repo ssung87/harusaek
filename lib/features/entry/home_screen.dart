@@ -8,6 +8,7 @@ import '../../core/theme/mood_colors.dart';
 import '../../core/utils/harusaek_date.dart';
 import '../auth/auth_providers.dart';
 import '../auth/user_repository.dart';
+import '../notifications/notification_preferences.dart';
 import '../notifications/notification_providers.dart';
 import '../streak/streak_milestone_dialog.dart';
 import 'entry_model.dart';
@@ -36,6 +37,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final granted = await service.requestPermission();
     if (granted) {
       await service.scheduleDailyReminder();
+      await NotificationPreferences.setEnabled(true);
+    } else {
+      await NotificationPreferences.setEnabled(false);
     }
     await prefs.setBool(_notificationsAskedKey, true);
   }
@@ -72,8 +76,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onPressed: () => context.push('/review'),
           ),
           IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: '설정',
+            onPressed: () => context.push('/settings'),
           ),
         ],
       ),
