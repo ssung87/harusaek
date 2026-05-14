@@ -65,8 +65,8 @@ android {
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
         }
         release {
-            // 출시 전 본인 AdMob 콘솔에서 발급받은 App ID로 교체.
-            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            // 실제 AdMob App ID (출시용)
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-6922989701218250~1751323689"
 
             // key.properties가 있으면 release 키, 없으면 debug 키로 폴백 (Play Console 업로드 불가).
             signingConfig = if (keystorePropertiesFile.exists())
