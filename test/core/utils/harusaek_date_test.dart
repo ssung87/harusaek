@@ -49,6 +49,21 @@ void main() {
     });
   });
 
+  group('HarusaekDate.parseId', () {
+    test('기본 파싱', () {
+      expect(HarusaekDate.parseId('2026-05-13'), DateTime(2026, 5, 13));
+    });
+
+    test('한자리 패딩 입력도 round-trip', () {
+      expect(HarusaekDate.parseId('2026-05-03'), DateTime(2026, 5, 3));
+    });
+
+    test('formatId / parseId round-trip', () {
+      final original = DateTime(2026, 12, 31);
+      expect(HarusaekDate.parseId(HarusaekDate.formatId(original)), original);
+    });
+  });
+
   group('HarusaekDate.formatKorean', () {
     test('포맷', () {
       expect(HarusaekDate.formatKorean(DateTime(2026, 5, 13)), '2026년 5월 13일');

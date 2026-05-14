@@ -100,6 +100,12 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
               createdAt: widget.initial?.createdAt ?? DateTime.now(),
             ),
           );
+      final todayId = HarusaekDate.formatId(HarusaekDate.today());
+      if (widget.date == todayId) {
+        await ref
+            .read(userRepositoryProvider)
+            .applyEntryStreak(user.uid, todayId);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

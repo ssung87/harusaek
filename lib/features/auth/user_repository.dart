@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../streak/streak_calculator.dart';
+
 class UserDoc {
   const UserDoc({
     required this.streakCount,
@@ -46,5 +48,31 @@ class UserRepository {
       if (data == null) return null;
       return UserDoc.fromMap(data);
     });
+  }
+
+  /// 오늘 entry 저장 직후 호출. 현재 user doc을 읽어 streak를 갱신한다.
+  Future<void> applyEntryStreak(String uid, String today) async {
+    final ref = _userRef(uid);
+    final snap = await ref.get();
+    final data = snap.data() ?? const {};
+
+    final result = computeStreakUpdate(
+      currentStreak: (data['streakCount'] as num?)?.toInt() ?? 0,
+      currentMax: (data['maxStreak'] as num?)?.toInt() ?? 0,
+      lastEntryDate: data['lastEntryDate'] as String?,
+      today: today,
+    );
+
+    if (result.streakCount == data['streakCount'] &&
+        result.maxStreak == data['maxStreak'] &&
+        result.lastEntryDate == data['lastEntryDate']) {
+      return;
+    }
+
+    await ref.set({
+      'streakCount': result.streakCount,
+      'maxStreak': result.maxStreak,
+      'lastEntryDate': result.lastEntryDate,
+    }, SetOptions(merge: true));
   }
 }

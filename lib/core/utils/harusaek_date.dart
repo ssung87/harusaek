@@ -15,6 +15,16 @@ class HarusaekDate {
     return '${date.year}-$m-$d';
   }
 
+  /// "YYYY-MM-DD" -> DateTime (시간 00:00)
+  static DateTime parseId(String id) {
+    final parts = id.split('-');
+    return DateTime(
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+      int.parse(parts[2]),
+    );
+  }
+
   /// 한국어 표시 형식: "2026년 5월 13일"
   static String formatKorean(DateTime date) {
     return '${date.year}년 ${date.month}월 ${date.day}일';
