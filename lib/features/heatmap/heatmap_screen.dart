@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/mood_colors.dart';
 import '../../core/utils/harusaek_date.dart';
+import '../ads/banner_ad_widget.dart';
 import '../entry/entry_model.dart';
 import '../entry/entry_providers.dart';
 import 'year_grid.dart';
@@ -54,6 +55,7 @@ class _HeatmapScreenState extends ConsumerState<HeatmapScreen> {
         error: (e, _) => Center(child: Text('오류: $e')),
         data: (entries) => _Heatmap(year: _year, today: today, entries: entries),
       ),
+      bottomNavigationBar: const BannerAdWidget(),
     );
   }
 }

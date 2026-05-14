@@ -67,6 +67,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onPressed: () => context.push('/heatmap'),
           ),
           IconButton(
+            icon: const Icon(Icons.insights),
+            tooltip: '월별 회고',
+            onPressed: () => context.push('/review'),
+          ),
+          IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () => ref.read(authRepositoryProvider).signOut(),
           ),
