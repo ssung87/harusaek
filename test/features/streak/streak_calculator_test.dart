@@ -8,11 +8,13 @@ void main() {
         currentStreak: 0,
         currentMax: 0,
         lastEntryDate: null,
+        currentGraceUsedAt: null,
         today: '2026-05-13',
       );
       expect(r.streakCount, 1);
       expect(r.maxStreak, 1);
       expect(r.lastEntryDate, '2026-05-13');
+      expect(r.graceUsedAt, isNull);
     });
 
     test('같은 날 재저장: 변화 없음', () {
@@ -20,11 +22,13 @@ void main() {
         currentStreak: 5,
         currentMax: 10,
         lastEntryDate: '2026-05-13',
+        currentGraceUsedAt: null,
         today: '2026-05-13',
       );
       expect(r.streakCount, 5);
       expect(r.maxStreak, 10);
       expect(r.lastEntryDate, '2026-05-13');
+      expect(r.graceUsedAt, isNull);
     });
 
     test('어제 작성 있으면 streak+1, max 갱신', () {
@@ -32,10 +36,12 @@ void main() {
         currentStreak: 5,
         currentMax: 5,
         lastEntryDate: '2026-05-12',
+        currentGraceUsedAt: null,
         today: '2026-05-13',
       );
       expect(r.streakCount, 6);
       expect(r.maxStreak, 6);
+      expect(r.graceUsedAt, isNull);
     });
 
     test('어제 작성, 현재 max가 더 크면 max 유지', () {
@@ -43,21 +49,63 @@ void main() {
         currentStreak: 5,
         currentMax: 30,
         lastEntryDate: '2026-05-12',
+        currentGraceUsedAt: null,
         today: '2026-05-13',
       );
       expect(r.streakCount, 6);
       expect(r.maxStreak, 30);
     });
 
-    test('2일 갭: streak=1, max는 유지', () {
+    test('2일 갭(어제 결석) + 유예권 미사용 → 유예권 자동 사용, streak+1', () {
+      final r = computeStreakUpdate(
+        currentStreak: 5,
+        currentMax: 5,
+        lastEntryDate: '2026-05-11',
+        currentGraceUsedAt: null,
+        today: '2026-05-13',
+      );
+      expect(r.streakCount, 6);
+      expect(r.maxStreak, 6);
+      expect(r.graceUsedAt, '2026-05-13');
+    });
+
+    test('2일 갭 + 같은 달 유예권 이미 사용 → 리셋', () {
       final r = computeStreakUpdate(
         currentStreak: 10,
         currentMax: 20,
-        lastEntryDate: '2026-05-10',
+        lastEntryDate: '2026-05-11',
+        currentGraceUsedAt: '2026-05-05',
         today: '2026-05-13',
       );
       expect(r.streakCount, 1);
       expect(r.maxStreak, 20);
+      expect(r.graceUsedAt, '2026-05-05');
+    });
+
+    test('2일 갭 + 이전 달 유예권 사용 → 이번 달은 사용 가능', () {
+      final r = computeStreakUpdate(
+        currentStreak: 7,
+        currentMax: 7,
+        lastEntryDate: '2026-05-11',
+        currentGraceUsedAt: '2026-04-20',
+        today: '2026-05-13',
+      );
+      expect(r.streakCount, 8);
+      expect(r.maxStreak, 8);
+      expect(r.graceUsedAt, '2026-05-13');
+    });
+
+    test('3일 갭: 유예권 있어도 리셋', () {
+      final r = computeStreakUpdate(
+        currentStreak: 10,
+        currentMax: 20,
+        lastEntryDate: '2026-05-10',
+        currentGraceUsedAt: null,
+        today: '2026-05-13',
+      );
+      expect(r.streakCount, 1);
+      expect(r.maxStreak, 20);
+      expect(r.graceUsedAt, isNull);
     });
 
     test('월 경계: 5/31 다음날 6/1', () {
@@ -65,6 +113,7 @@ void main() {
         currentStreak: 7,
         currentMax: 7,
         lastEntryDate: '2026-05-31',
+        currentGraceUsedAt: null,
         today: '2026-06-01',
       );
       expect(r.streakCount, 8);
@@ -76,10 +125,23 @@ void main() {
         currentStreak: 100,
         currentMax: 100,
         lastEntryDate: '2025-12-31',
+        currentGraceUsedAt: null,
         today: '2026-01-01',
       );
       expect(r.streakCount, 101);
       expect(r.maxStreak, 101);
+    });
+
+    test('월 경계 + 유예권: 5/31 결석, 6/2 저장 (1일 갭, 5월 유예권 사용 이력 있음) → 6월 분이라 사용 가능', () {
+      final r = computeStreakUpdate(
+        currentStreak: 30,
+        currentMax: 30,
+        lastEntryDate: '2026-05-30',
+        currentGraceUsedAt: '2026-05-15',
+        today: '2026-06-01',
+      );
+      expect(r.streakCount, 31);
+      expect(r.graceUsedAt, '2026-06-01');
     });
   });
 }

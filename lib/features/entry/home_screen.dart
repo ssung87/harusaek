@@ -101,10 +101,16 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
             ),
           );
       final todayId = HarusaekDate.formatId(HarusaekDate.today());
+      bool graceConsumed = false;
       if (widget.date == todayId) {
-        await ref
+        graceConsumed = await ref
             .read(userRepositoryProvider)
             .applyEntryStreak(user.uid, todayId);
+      }
+      if (mounted && graceConsumed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('유예권 1장 사용됨 ✨')),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
