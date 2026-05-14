@@ -81,3 +81,13 @@ bool _canUseGrace(String? graceUsedAt, String today) {
   if (graceUsedAt == null) return true;
   return graceUsedAt.substring(0, 7) != today.substring(0, 7);
 }
+
+const List<int> streakMilestones = [3, 7, 30, 100];
+
+/// streak가 변경된 결과 마일스톤에 도달했는지. 도달했으면 해당 값, 아니면 null.
+/// "변경"의 정의: prior != newStreak. 같은 날 재저장 등 변화 없는 경우는 호출 측에서 거름.
+int? milestoneFor(int prior, int newStreak) {
+  if (prior == newStreak) return null;
+  if (streakMilestones.contains(newStreak)) return newStreak;
+  return null;
+}

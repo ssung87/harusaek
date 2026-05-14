@@ -7,7 +7,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/mood_colors.dart';
 import '../../core/utils/harusaek_date.dart';
 import '../auth/auth_providers.dart';
+import '../auth/user_repository.dart';
 import '../notifications/notification_providers.dart';
+import '../streak/streak_milestone_dialog.dart';
 import 'entry_model.dart';
 import 'entry_providers.dart';
 
@@ -127,16 +129,21 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
             ),
           );
       final todayId = HarusaekDate.formatId(HarusaekDate.today());
-      bool graceConsumed = false;
+      StreakApplyResult? streakResult;
       if (widget.date == todayId) {
-        graceConsumed = await ref
+        streakResult = await ref
             .read(userRepositoryProvider)
             .applyEntryStreak(user.uid, todayId);
       }
-      if (mounted && graceConsumed) {
+      if (!mounted) return;
+      if (streakResult?.graceConsumed == true) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('유예권 1장 사용됨 ✨')),
         );
+      }
+      final milestone = streakResult?.milestoneReached;
+      if (milestone != null) {
+        await showStreakMilestoneDialog(context, milestone);
       }
     } finally {
       if (mounted) setState(() => _saving = false);

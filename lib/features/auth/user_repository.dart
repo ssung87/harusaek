@@ -54,16 +54,17 @@ class UserRepository {
     });
   }
 
-  /// 오늘 entry 저장 직후 호출. 현재 user doc을 읽어 streak/유예권을 갱신한다.
-  /// 이번 호출에서 유예권을 새로 소모했으면 true 반환 (UI에서 토스트용).
-  Future<bool> applyEntryStreak(String uid, String today) async {
+  /// 오늘 entry 저장 직후 호출. 현재 user doc을 읽어 streak/유예권을 갱신하고
+  /// UI 트리거에 필요한 부수정보(유예권 소모, 마일스톤 도달)를 반환한다.
+  Future<StreakApplyResult> applyEntryStreak(String uid, String today) async {
     final ref = _userRef(uid);
     final snap = await ref.get();
     final data = snap.data() ?? const {};
 
+    final priorStreak = (data['streakCount'] as num?)?.toInt() ?? 0;
     final priorGrace = data['graceUsedAt'] as String?;
     final result = computeStreakUpdate(
-      currentStreak: (data['streakCount'] as num?)?.toInt() ?? 0,
+      currentStreak: priorStreak,
       currentMax: (data['maxStreak'] as num?)?.toInt() ?? 0,
       lastEntryDate: data['lastEntryDate'] as String?,
       currentGraceUsedAt: priorGrace,
@@ -74,7 +75,12 @@ class UserRepository {
         result.maxStreak == data['maxStreak'] &&
         result.lastEntryDate == data['lastEntryDate'] &&
         result.graceUsedAt == priorGrace;
-    if (unchanged) return false;
+    if (unchanged) {
+      return const StreakApplyResult(
+        graceConsumed: false,
+        milestoneReached: null,
+      );
+    }
 
     await ref.set({
       'streakCount': result.streakCount,
@@ -83,6 +89,19 @@ class UserRepository {
       'graceUsedAt': result.graceUsedAt,
     }, SetOptions(merge: true));
 
-    return result.graceUsedAt == today && priorGrace != today;
+    return StreakApplyResult(
+      graceConsumed: result.graceUsedAt == today && priorGrace != today,
+      milestoneReached: milestoneFor(priorStreak, result.streakCount),
+    );
   }
+}
+
+class StreakApplyResult {
+  const StreakApplyResult({
+    required this.graceConsumed,
+    required this.milestoneReached,
+  });
+
+  final bool graceConsumed;
+  final int? milestoneReached;
 }

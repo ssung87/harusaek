@@ -2,6 +2,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:harusaek/features/streak/streak_calculator.dart';
 
 void main() {
+  group('milestoneFor', () {
+    test('2→3 = 3', () => expect(milestoneFor(2, 3), 3));
+    test('6→7 = 7', () => expect(milestoneFor(6, 7), 7));
+    test('29→30 = 30', () => expect(milestoneFor(29, 30), 30));
+    test('99→100 = 100', () => expect(milestoneFor(99, 100), 100));
+    test('3→3 변화 없음 = null', () => expect(milestoneFor(3, 3), isNull));
+    test('1→2 마일스톤 아님 = null', () => expect(milestoneFor(1, 2), isNull));
+    test('3→1 리셋 = null', () => expect(milestoneFor(3, 1), isNull));
+    test('재달성: 0→1 (예전 7→리셋 후 다시 시작) = null', () =>
+        expect(milestoneFor(0, 1), isNull));
+  });
+
   group('computeStreakUpdate', () {
     test('첫 기록: streak=1, max=1', () {
       final r = computeStreakUpdate(
