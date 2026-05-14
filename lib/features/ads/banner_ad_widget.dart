@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-/// Google AdMob 테스트 배너 Unit ID. 출시 전 실제 ID로 교체 필요.
-const String _testBannerAdUnitId = 'ca-app-pub-3940256099942544/6300978111';
+import 'ad_config.dart';
 
 class BannerAdWidget extends StatefulWidget {
   const BannerAdWidget({super.key});
@@ -19,7 +18,7 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
   void initState() {
     super.initState();
     _ad = BannerAd(
-      adUnitId: _testBannerAdUnitId,
+      adUnitId: AdConfig.bannerUnitId,
       size: AdSize.banner,
       request: const AdRequest(),
       listener: BannerAdListener(

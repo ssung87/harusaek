@@ -46,3 +46,8 @@ app.*.map.json
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Release signing — 절대 커밋하지 말 것
+android/key.properties
+android/app/upload-keystore.jks
+*.jks
