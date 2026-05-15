@@ -1,6 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/harusaek_date.dart';
@@ -9,6 +11,11 @@ import '../debug/sample_data_seeder.dart';
 import '../entry/entry_providers.dart';
 import '../notifications/notification_preferences.dart';
 import '../notifications/notification_providers.dart';
+
+const _privacyPolicyUrl =
+    'https://ssung87.github.io/harusaek/privacy_policy.html';
+const _contactEmail = 'hyunsung1987@gmail.com';
+const _appVersion = '1.0.0';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -122,6 +129,115 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.parse(url);
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('링크를 열 수 없어요: $url')),
+      );
+    }
+  }
+
+  Future<void> _openEmail(String email) async {
+    final uri = Uri(scheme: 'mailto', path: email);
+    final ok = await launchUrl(uri);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('메일 앱을 열 수 없어요')),
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('계정 삭제'),
+        content: const Text(
+          '정말 계정을 삭제하시겠어요?\n\n'
+          '· 작성한 모든 일기가 영구 삭제됩니다\n'
+          '· 스트릭 기록이 사라집니다\n'
+          '· 이 작업은 되돌릴 수 없습니다',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _performDeleteAccount();
+  }
+
+  Future<void> _performDeleteAccount() async {
+    final messenger = ScaffoldMessenger.of(context);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      final user = ref.read(firebaseAuthProvider).currentUser;
+      if (user == null) return;
+      final uid = user.uid;
+      final firestore = ref.read(firestoreProvider);
+
+      // 1. entries 일괄 삭제 (Firestore batch 최대 500/회)
+      final entries = await firestore
+          .collection('users')
+          .doc(uid)
+          .collection('entries')
+          .get();
+      for (var i = 0; i < entries.docs.length; i += 500) {
+        final batch = firestore.batch();
+        final end = (i + 500).clamp(0, entries.docs.length);
+        for (var j = i; j < end; j++) {
+          batch.delete(entries.docs[j].reference);
+        }
+        await batch.commit();
+      }
+
+      // 2. user 문서 삭제
+      await firestore.collection('users').doc(uid).delete();
+
+      // 3. Firebase Auth 계정 삭제 (재인증 필요 시 재인증)
+      try {
+        await user.delete();
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'requires-recent-login') {
+          final googleSignIn = ref.read(googleSignInProvider);
+          final account = await googleSignIn.authenticate();
+          final auth = account.authentication;
+          final credential =
+              GoogleAuthProvider.credential(idToken: auth.idToken);
+          await user.reauthenticateWithCredential(credential);
+          await user.delete();
+        } else {
+          rethrow;
+        }
+      }
+
+      // 4. Google Sign-In 세션 정리
+      await ref.read(googleSignInProvider).signOut();
+      // authStateProvider가 null을 emit하면 router가 /login으로 리다이렉트.
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop(); // dismiss progress
+      messenger.showSnackBar(SnackBar(content: Text('삭제 실패: $e')));
+    }
+  }
+
   Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -176,6 +292,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const Divider(),
           const _SectionHeader('계정'),
           const _AccountTiles(),
+          ListTile(
+            leading: Icon(
+              Icons.delete_forever_outlined,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            title: Text(
+              '계정 삭제',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+            onTap: _confirmDeleteAccount,
+          ),
+          const Divider(),
+          const _SectionHeader('정보'),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: const Text('개인정보처리방침'),
+            trailing: const Icon(Icons.open_in_new, size: 18),
+            onTap: () => _openUrl(_privacyPolicyUrl),
+          ),
+          ListTile(
+            leading: const Icon(Icons.mail_outline),
+            title: const Text('문의'),
+            subtitle: const Text(_contactEmail),
+            onTap: () => _openEmail(_contactEmail),
+          ),
+          const ListTile(
+            leading: Icon(Icons.info_outline),
+            title: Text('앱 버전'),
+            trailing: Text(_appVersion),
+          ),
           if (kDebugMode) ...[
             const Divider(),
             const _SectionHeader('개발 도구 (디버그 빌드 전용)'),
