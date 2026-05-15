@@ -143,13 +143,150 @@ class _HeatmapState extends State<_Heatmap> {
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          const _Legend(),
+          const SizedBox(height: AppSpacing.xl),
+          _YearRecap(
+            year: widget.year,
+            today: widget.today,
+            entries: widget.entries,
+          ),
         ],
       ),
     );
   }
 }
+
+class _YearRecap extends StatelessWidget {
+  const _YearRecap({
+    required this.year,
+    required this.today,
+    required this.entries,
+  });
+
+  final int year;
+  final DateTime today;
+  final Map<String, Entry> entries;
+
+  int get _daysInPeriod {
+    if (year < today.year) {
+      return DateTime(year + 1, 1, 1)
+          .subtract(const Duration(days: 1))
+          .difference(DateTime(year, 1, 1))
+          .inDays +
+          1;
+    }
+    if (year == today.year) {
+      return today.difference(DateTime(year, 1, 1)).inDays + 1;
+    }
+    return 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final totalEntries = entries.length;
+    final daysInPeriod = _daysInPeriod;
+    final ratio = daysInPeriod == 0
+        ? 0.0
+        : (totalEntries / daysInPeriod).clamp(0.0, 1.0);
+    final percent = (ratio * 100).round();
+
+    final moodCounts = <Mood, int>{for (final m in Mood.values) m: 0};
+    for (final entry in entries.values) {
+      moodCounts[entry.mood] = (moodCounts[entry.mood] ?? 0) + 1;
+    }
+    final visibleMoods =
+        Mood.values.where((m) => (moodCounts[m] ?? 0) > 0).toList();
+
+    if (totalEntries == 0) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+        child: Center(child: Text('아직 기록이 없어요')),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '$year년 $totalEntries일 기록 ($percent%)',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    child: LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 8,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            '감정 분포',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            child: SizedBox(
+              height: 16,
+              child: Row(
+                children: [
+                  for (final mood in visibleMoods)
+                    Expanded(
+                      flex: moodCounts[mood]!,
+                      child: Container(color: MoodColors.of(mood, brightness)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          for (final mood in visibleMoods)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Row(
+                children: [
+                  Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: MoodColors.of(mood, brightness),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(_moodLabels[mood] ?? ''),
+                  const Spacer(),
+                  Text('${moodCounts[mood]}일'),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+const _moodLabels = <Mood, String>{
+  Mood.red: '빨강',
+  Mood.orange: '주황',
+  Mood.yellow: '노랑',
+  Mood.green: '초록',
+  Mood.blue: '파랑',
+  Mood.none: '미선택',
+};
 
 class _Grid extends StatelessWidget {
   const _Grid({
@@ -346,35 +483,6 @@ class _MonthLabels extends StatelessWidget {
       width: grid.weekCount * _columnWidth,
       height: 18,
       child: Stack(children: labels),
-    );
-  }
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend();
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Text('적음', style: TextStyle(fontSize: 12)),
-        const SizedBox(width: AppSpacing.sm),
-        ...Mood.values.map((mood) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Container(
-                width: _cellSize,
-                height: _cellSize,
-                decoration: BoxDecoration(
-                  color: MoodColors.of(mood, brightness),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            )),
-        const SizedBox(width: AppSpacing.sm),
-        const Text('많음', style: TextStyle(fontSize: 12)),
-      ],
     );
   }
 }

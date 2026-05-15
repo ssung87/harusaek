@@ -10,6 +10,7 @@ import '../auth/auth_providers.dart';
 import '../auth/user_repository.dart';
 import '../notifications/notification_preferences.dart';
 import '../notifications/notification_providers.dart';
+import '../streak/streak_calculator.dart';
 import '../streak/streak_milestone_dialog.dart';
 import 'entry_model.dart';
 import 'entry_providers.dart';
@@ -49,6 +50,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final today = HarusaekDate.today();
     final dateId = HarusaekDate.formatId(today);
     final entryAsync = ref.watch(entryByDateProvider(dateId));
+    final yearEntriesAsync = ref.watch(yearEntriesProvider(today.year));
     final userDoc = ref.watch(userDocProvider).value;
 
     return Scaffold(
@@ -71,23 +73,253 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onPressed: () => context.push('/heatmap'),
           ),
           IconButton(
-            icon: const Icon(Icons.insights),
-            tooltip: '월별 회고',
-            onPressed: () => context.push('/review'),
-          ),
-          IconButton(
             icon: const Icon(Icons.settings_outlined),
             tooltip: '설정',
             onPressed: () => context.push('/settings'),
           ),
         ],
       ),
-      body: entryAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('오류: $e')),
-        data: (entry) => entry == null
-            ? _EntryEditor(date: dateId)
-            : _EntryDisplay(entry: entry),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            entryAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(AppSpacing.lg),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (e, _) => Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Center(child: Text('오류: $e')),
+              ),
+              data: (entry) => entry == null
+                  ? _EntryEditor(date: dateId)
+                  : _EntryDisplay(entry: entry),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            yearEntriesAsync.maybeWhen(
+              data: (entries) => _RecapSection(today: today, entries: entries),
+              orElse: () => const SizedBox.shrink(),
+            ),
+            if (userDoc != null && userDoc.streakCount > 0) ...[
+              const SizedBox(height: AppSpacing.lg),
+              _StreakProgressCard(streakCount: userDoc.streakCount),
+            ],
+            const SizedBox(height: AppSpacing.xl),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StreakProgressCard extends StatelessWidget {
+  const _StreakProgressCard({required this.streakCount});
+
+  final int streakCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final nextMilestone = streakMilestones.firstWhere(
+      (m) => m > streakCount,
+      orElse: () => streakCount,
+    );
+    final prevMilestone = streakMilestones.lastWhere(
+      (m) => m <= streakCount,
+      orElse: () => 0,
+    );
+    final isMaxed = nextMilestone == streakCount;
+    final progress = isMaxed
+        ? 1.0
+        : (streakCount - prevMilestone) / (nextMilestone - prevMilestone);
+    final remaining = nextMilestone - streakCount;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  isMaxed ? '🏆 100일 달성!' : '🔥 연속 $streakCount일',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Spacer(),
+                if (!isMaxed)
+                  Text(
+                    '$nextMilestone일까지 $remaining일',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                backgroundColor:
+                    Theme.of(context).colorScheme.surfaceContainerHighest,
+                valueColor: AlwaysStoppedAnimation(
+                  Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RecapSection extends StatelessWidget {
+  const _RecapSection({required this.today, required this.entries});
+
+  final DateTime today;
+  final Map<String, Entry> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '지난 7일',
+            style: TextStyle(
+              fontSize: 13,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _WeekStrip(today: today, entries: entries),
+          const SizedBox(height: AppSpacing.lg),
+          _MonthProgress(today: today, entries: entries),
+        ],
+      ),
+    );
+  }
+}
+
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({required this.today, required this.entries});
+
+  final DateTime today;
+  final Map<String, Entry> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final days = List.generate(
+      7,
+      (i) => DateTime(today.year, today.month, today.day - (6 - i)),
+    );
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: days.map((d) {
+        final isToday =
+            d.year == today.year && d.month == today.month && d.day == today.day;
+        final id = HarusaekDate.formatId(d);
+        final entry = entries[id];
+        final color = entry != null
+            ? MoodColors.of(entry.mood, brightness)
+            : Theme.of(context).colorScheme.surfaceContainerHighest;
+
+        return Column(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(8),
+                border: isToday
+                    ? Border.all(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        width: 2,
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${d.day}',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        );
+      }).toList(),
+    );
+  }
+}
+
+class _MonthProgress extends StatelessWidget {
+  const _MonthProgress({required this.today, required this.entries});
+
+  final DateTime today;
+  final Map<String, Entry> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    final monthStr = today.month.toString().padLeft(2, '0');
+    final prefix = '${today.year}-$monthStr-';
+    final count = entries.keys.where((k) => k.startsWith(prefix)).length;
+
+    return InkWell(
+      onTap: () => context.push('/review'),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          vertical: AppSpacing.sm,
+          horizontal: AppSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            Text(
+              '이번 달 $count일 기록',
+              style: TextStyle(
+                fontSize: 14,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              '· 자세히 보기',
+              style: TextStyle(
+                fontSize: 14,
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -201,6 +433,19 @@ class _EntryDisplay extends ConsumerWidget {
 
   final Entry entry;
 
+  void _openEditor(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(ctx).viewInsets.bottom,
+        ),
+        child: _EntryEditor(date: entry.date, initial: entry),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final brightness = Theme.of(context).brightness;
@@ -208,44 +453,41 @@ class _EntryDisplay extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            decoration: BoxDecoration(
-              color: moodColor.withAlpha(60),
-              border: Border(left: BorderSide(color: moodColor, width: 4)),
-              borderRadius: const BorderRadius.only(
-                topRight: Radius.circular(AppRadius.md),
-                bottomRight: Radius.circular(AppRadius.md),
+      child: InkWell(
+        onTap: () => _openEditor(context),
+        borderRadius: const BorderRadius.only(
+          topRight: Radius.circular(AppRadius.md),
+          bottomRight: Radius.circular(AppRadius.md),
+        ),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 160),
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: moodColor.withAlpha(60),
+            border: Border(left: BorderSide(color: moodColor, width: 4)),
+            borderRadius: const BorderRadius.only(
+              topRight: Radius.circular(AppRadius.md),
+              bottomRight: Radius.circular(AppRadius.md),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  entry.text,
+                  style: const TextStyle(fontSize: 22, height: 1.5),
+                ),
               ),
-            ),
-            child: Text(
-              entry.text,
-              style: const TextStyle(fontSize: 18, height: 1.5),
-            ),
+              const SizedBox(width: AppSpacing.sm),
+              Icon(
+                Icons.edit_outlined,
+                size: 20,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.xl),
-          Center(
-            child: TextButton.icon(
-              icon: const Icon(Icons.edit),
-              label: const Text('수정'),
-              onPressed: () {
-                showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  builder: (ctx) => Padding(
-                    padding: EdgeInsets.only(
-                      bottom: MediaQuery.of(ctx).viewInsets.bottom,
-                    ),
-                    child: _EntryEditor(date: entry.date, initial: entry),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

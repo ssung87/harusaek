@@ -131,9 +131,26 @@ class _ReviewBody extends StatelessWidget {
           _EntryRateCard(stats: stats),
           const SizedBox(height: AppSpacing.lg),
           if (stats.totalEntries > 0) ...[
-            _DominantMoodSection(dominantMood: stats.dominantMood),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: _DominantMoodSection(
+                      dominantMood: stats.dominantMood,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(
+                    flex: 3,
+                    child: _MoodDistribution(stats: stats),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: AppSpacing.lg),
-            _MoodDistribution(stats: stats),
+            _InsightCard(stats: stats),
           ] else
             _EmptyMonthCard(),
         ],
@@ -227,13 +244,13 @@ class _DominantMoodSection extends StatelessWidget {
     return Column(
       children: [
         Text(
-          '이번 달 가장 많은 색',
+          '가장 많은 색',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: AppSpacing.md),
         Container(
-          width: 64,
-          height: 64,
+          width: 56,
+          height: 56,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -303,6 +320,64 @@ class _MoodDistribution extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _InsightCard extends StatelessWidget {
+  const _InsightCard({required this.stats});
+
+  final MonthStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final insight = generateMonthInsight(stats);
+    if (insight == null) return const SizedBox.shrink();
+
+    final brightness = Theme.of(context).brightness;
+    final scheme = Theme.of(context).colorScheme;
+    final dominant = stats.dominantMood;
+    final dominantColor =
+        dominant != null ? MoodColors.of(dominant, brightness) : null;
+    final base = brightness == Brightness.dark
+        ? scheme.surfaceContainerHighest
+        : Colors.white;
+    final cardColor = dominantColor != null
+        ? Color.lerp(base, dominantColor, 0.25)
+        : scheme.surfaceContainerLow;
+
+    return Card(
+      color: cardColor,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.auto_awesome_outlined,
+                  size: 18,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  '종합 분석',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              insight,
+              style: const TextStyle(fontSize: 14, height: 1.6),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
