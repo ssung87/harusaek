@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
@@ -17,6 +18,9 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
   @override
   void initState() {
     super.initState();
+    // 에뮬레이터에서 AdMob PlatformView가 본문 위에 그려지는 이슈 회피용.
+    // 디버그 빌드에서는 광고를 띄우지 않음.
+    if (kDebugMode) return;
     _ad = BannerAd(
       adUnitId: AdConfig.bannerUnitId,
       size: AdSize.banner,
